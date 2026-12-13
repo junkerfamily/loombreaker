@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Loombreaker</title>
+<meta name="description" content="Fly one mile of canyon, fight off the Thornwings, and put a lance through the Knot while its petals are open.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232b1d52'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%235ff0d0' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ffa23d'/%3E%3C/svg%3E">
+<style>
+  :root{--cream:#fff1dc;--coral:#ff7a59;--teal:#5ff0d0;--amber:#ffc46b;--pink:#ff4fa3;--ink:#120c26}
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--cream);
+    font-family:"Avenir Next","Futura","Century Gothic","Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none}
+  canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  body.playing canvas#view{cursor:none}
+  .hidden{display:none!important}
+  #hud{position:fixed;inset:0;pointer-events:none;padding:max(18px,env(safe-area-inset-top)) 24px max(18px,env(safe-area-inset-bottom));text-shadow:0 1px 6px #0009}
+  .num{font-variant-numeric:tabular-nums}
+  #track{position:absolute;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,52vw);text-align:center}
+  #miles{font-size:30px;font-weight:700;line-height:1.1}
+  #miles small{font-size:14px;font-weight:500;opacity:.75;margin-left:4px}
+  .bar{height:6px;border-radius:3px;background:#fff1dc2e;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;width:100%;transform-origin:left;background:var(--teal)}
+  #progress i{background:var(--amber)}
+  #score{position:absolute;right:24px;top:max(18px,env(safe-area-inset-top));text-align:right;font-size:24px;font-weight:700}
+  #mult{font-size:15px;color:var(--amber);height:20px}
+  #ship{position:absolute;left:24px;bottom:max(22px,env(safe-area-inset-bottom));width:min(250px,42vw);font-size:14px;font-weight:600}
+  #ship div.bar{margin:4px 0 10px;height:9px;border-radius:5px}
+  #boost i{background:var(--cream)}
+  #lances{position:absolute;right:24px;bottom:max(22px,env(safe-area-inset-bottom));text-align:right;font-size:14px;font-weight:600}
+  #pips{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+  #pips b{width:12px;height:34px;border-radius:6px;background:var(--amber);box-shadow:0 0 12px #ffc46b99}
+  #pips b.off{background:#fff1dc2e;box-shadow:none}
+  #comms{position:absolute;left:24px;top:max(18px,env(safe-area-inset-top));max-width:min(290px,24vw);font-size:16px;line-height:1.35;opacity:0;transition:opacity .3s}
+  #comms b{display:block;color:var(--teal);font-size:14px}
+  #cue{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:clamp(20px,3.2vw,34px);font-weight:700;text-align:center;opacity:0;transition:opacity .25s;width:90vw}
+  .ret{position:absolute;left:0;top:0;border-radius:50%;will-change:transform}
+  #near{width:54px;height:54px;margin:-27px 0 0 -27px;border:2px solid var(--teal)}
+  #near::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--teal)}
+  #far{width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid #fff1dc99}
+  #near.lock{border-color:var(--amber);box-shadow:0 0 18px var(--amber)}
+  #near.lock::after{background:var(--amber)}
+  #knot{position:absolute;left:0;top:0;opacity:0;--d:40px;color:var(--pink);font-size:15px;font-weight:700}
+  #knot::before{content:"";position:absolute;width:var(--d);height:var(--d);left:calc(var(--d)/-2);top:calc(var(--d)/-2);border:3px dashed currentColor;border-radius:50%}
+  #knot span{position:absolute;top:calc(var(--d)/-2 - 26px);transform:translateX(-50%)}
+  #knot.open{color:var(--teal)}#knot.open::before{border-style:solid}
+  #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#ff3d6ecc 115%)}
+  #white{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff3dd}
+  .touch{position:fixed;bottom:110px;width:82px;height:82px;border-radius:50%;border:2px solid var(--amber);background:#120c2699;color:var(--cream);font:700 15px/1 inherit;font-family:inherit;display:none;touch-action:none}
+  body.touching.playing .touch{display:block}
+  #tLance{right:24px}#tBoost{right:120px;border-color:var(--cream)}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:max(5vh,20px) max(6vw,22px);background:linear-gradient(to top,#120c26f2 5%,#120c2688 45%,transparent 75%);overflow:auto}
+  h1{font-size:clamp(46px,10vw,132px);font-weight:800;letter-spacing:-.035em;line-height:.9}
+  .screen p{max-width:56ch;font-size:clamp(16px,1.5vw,20px);line-height:1.5;margin:16px 0 0}
+  .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+  .row button{font:700 18px/1.15 inherit;font-family:inherit;color:var(--cream);background:#2b1d52;border:2px solid #7d62c4;border-radius:12px;padding:13px 22px;cursor:pointer;text-align:left}
+  .row button small{display:block;font-size:14px;font-weight:500;opacity:.85;margin-top:3px}
+  .row button:hover{background:#3b2970}
+  .row button.main{background:var(--coral);border-color:var(--coral);color:#2a0d12}
+  .row button.main:hover{background:#ff9375}
+  button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+  .keys{font-size:15px!important;opacity:.85}
+  .keys b{color:var(--amber)}
+  @media (max-width:700px){#comms{top:92px;max-width:70vw;font-size:14px}#score{font-size:18px}#miles{font-size:24px}#track{width:44vw}}
+  @media (max-height:520px){h1{font-size:52px}.screen p{margin-top:8px}.row{margin-top:12px}.touch{bottom:90px}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hurt"></div>
+
+<div id="hud" class="hidden">
+  <div id="comms"><b></b><span></span></div>
+  <div id="track"><div id="miles" class="num"></div><div class="bar" id="progress"><i></i></div></div>
+  <div id="score" class="num"><span></span><div id="mult"></div></div>
+  <div id="cue"></div>
+  <div id="knot"><span></span></div>
+  <div id="far" class="ret"></div><div id="near" class="ret"></div>
+  <div id="ship">Shield<div class="bar" id="shield"><i></i></div>Boost<div class="bar" id="boost"><i></i></div></div>
+  <div id="lances">Lances (E)<div id="pips"><b></b><b></b><b></b></div></div>
+</div>
+<button class="touch" id="tBoost">Boost</button>
+<button class="touch" id="tLance">Lance</button>
+<div id="white"></div>
+
+<div id="title" class="screen">
+  <h1>Loombreaker</h1>
+  <p>The Loom is unpicking suns, one thread at a time. Its only weak point is the Knot, a burning heart at the end of a canyon one mile long. Fly the mile. Get past the Thornwings. Put a lance through the Knot while its petals are open.</p>
+  <div class="row" id="levels">
+    <button data-d="0">Cadet<small>Light resistance</small></button>
+    <button data-d="1" class="main">Pilot<small>The intended run</small></button>
+    <button data-d="2">Ace<small>They saw you coming</small></button>
+  </div>
+  <p class="keys" id="help"><b>Mouse</b> or <b>WASD</b> fly · <b>Click</b> or <b>Space</b> fire · <b>E</b> or <b>right-click</b> lance · <b>Shift</b> boost · <b>P</b> pause · <b>M</b> sound</p>
+  <p class="keys num" id="best"></p>
+</div>
+
+<div id="pause" class="screen hidden">
+  <h1>Paused</h1>
+  <div class="row"><button class="main" id="resume">Keep flying</button><button id="quit">Leave the run</button></div>
+</div>
+
+<div id="result" class="screen hidden">
+  <h1 id="rTitle"></h1>
+  <p id="rText"></p><p class="num" id="rStats"></p>
+  <div class="row"><button class="main" id="again">Fly again</button><button id="retry">Retry the final approach</button><button id="menu">Change difficulty</button></div>
+</div>
+
+<script src="vendor/three.bundle.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
